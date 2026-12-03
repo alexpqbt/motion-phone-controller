@@ -3,7 +3,7 @@ import type { Caps, Msg, Quat, Sample, Stats } from '../shared/protocol';
 import { SENSOR_NAMES } from '../shared/protocol';
 import { RateCounter, RttTracker } from '../shared/stats';
 import { createWsTransport } from '../shared/transport';
-import { applyOffset, orientationSource, recenter, sampleToQuat, type OrientationSource } from './orientation';
+import { applyOffset, headingOffset, orientationSource, sampleToQuat, type OrientationSource } from './orientation';
 import { flattenSample, SeqGapCounter } from './panels';
 import { createScene } from './scene';
 
@@ -17,6 +17,8 @@ let gaps = new SeqGapCounter();
 
 let offset: Quat = [0, 0, 0, 1];
 let raw: Quat | null = null;
+// Heading is aligned automatically on the first pose after the phone connects.
+let aligned = false;
 let lastSample: Sample | null = null;
 let phoneStats: Stats | null = null;
 
@@ -71,6 +73,10 @@ transport.onMessage((m: Msg) => {
       const q = sampleToQuat(m);
       if (q) {
         raw = q;
+        if (!aligned) {
+          offset = headingOffset(q);
+          aligned = true;
+        }
         scene.setTarget(applyOffset(offset, q));
       }
       break;
@@ -88,6 +94,7 @@ transport.onMessage((m: Msg) => {
       if (!m.connected) {
         gaps = new SeqGapCounter();
         phoneStats = null;
+        aligned = false;
       }
       break;
     case 'pong':
@@ -98,7 +105,7 @@ transport.onMessage((m: Msg) => {
 
 function doRecenter() {
   if (!raw) return;
-  offset = recenter(raw);
+  offset = headingOffset(raw);
   scene.setTarget(applyOffset(offset, raw));
 }
 $('recenter').addEventListener('click', doRecenter);

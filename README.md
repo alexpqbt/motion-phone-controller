@@ -47,8 +47,11 @@ one of those on the phone instead.
 
 ## Controls
 
-- **Recenter** (or the **Space** key): makes the phone's current pose the
-  neutral pose.
+- **Align heading** (or the **Space** key): hold the phone the way you face
+  the monitor and press it. The box turns so the phone's top edge (or its
+  back, when you hold the phone upright) points into the screen. Tilt is
+  always the measured tilt; only the heading is adjusted. Alignment also
+  happens automatically when the phone connects.
 - **Smoothing slider:** 0 means no smoothing. Set it to 0 when measuring
   latency.
 

@@ -1,5 +1,5 @@
 import type { Quat, Sample } from '../shared/protocol';
-import { applyOffset, earthToThree, eulerToDeviceQuat, multiply, orientationSource, recenter, sampleToQuat } from './orientation';
+import { applyOffset, earthToThree, eulerToDeviceQuat, headingOffset, multiply, orientationSource, sampleToQuat } from './orientation';
 
 // q and -q are the same rotation.
 const close = (a: Quat, b: Quat) => {
@@ -24,16 +24,40 @@ test('relQuat preferred over ori', () => {
   const q = axisAngle(1, 0, 0, 30);
   close(sampleToQuat(sample({ relQuat: q, ori: { a: 50, b: 0, g: 0 } }))!, earthToThree(q));
 });
-test('recenter makes current pose identity', () => {
-  const cur = earthToThree(eulerToDeviceQuat({ a: 20, b: 35, g: -10 }));
-  close(multiply(recenter(cur), cur), [0, 0, 0, 1]);
-});
+
 test('no orientation → null', () => expect(sampleToQuat(sample({}))).toBeNull());
 
-test('after recentering upright, turning left yaws the cube (world-frame offset)', () => {
-  const upright = earthToThree(eulerToDeviceQuat({ a: 0, b: 90, g: 0 }));
-  const turned = earthToThree(eulerToDeviceQuat({ a: 90, b: 90, g: 0 }));
-  close(applyOffset(recenter(upright), turned), axisAngle(0, 1, 0, 90));
+describe('headingOffset (Recenter aligns heading only)', () => {
+  const rotate = (q: Quat, v: [number, number, number]): number[] => {
+    const p = multiply(multiply(q, [v[0], v[1], v[2], 0]), [-q[0], -q[1], -q[2], q[3]]);
+    return p.slice(0, 3);
+  };
+  const near = (a: number[], b: number[]) => a.forEach((v, i) => expect(v).toBeCloseTo(b[i], 5));
+  const pose = (a: number, b: number, g: number) => earthToThree(eulerToDeviceQuat({ a, b, g }));
+
+  test('flat phone at any heading → identity (top edge into the screen)', () =>
+    close(applyOffset(headingOffset(pose(70, 0, 0)), pose(70, 0, 0)), [0, 0, 0, 1]));
+
+  test('upright phone → box upright with its screen facing the camera', () => {
+    const q = pose(-40, 90, 0);
+    const shown = applyOffset(headingOffset(q), q);
+    near(rotate(shown, [0, 0, -1]), [0, 1, 0]); // top edge up
+    near(rotate(shown, [0, 1, 0]), [0, 0, 1]);  // screen toward camera
+  });
+
+  test('offset is a pure yaw, so measured tilt is kept', () => {
+    const q = pose(33, 40, -25);
+    const o = headingOffset(q);
+    expect(o[0]).toBeCloseTo(0, 9);
+    expect(o[2]).toBeCloseTo(0, 9);
+  });
+
+  test('after aligning, turning the phone left by 90° yaws the box by 90°', () => {
+    const before = pose(10, 90, 0);
+    const o = headingOffset(before);
+    const after = pose(100, 90, 0);
+    close(applyOffset(o, after), multiply(axisAngle(0, 1, 0, 90), applyOffset(o, before)));
+  });
 });
 
 describe('fallback for phones without a gyroscope', () => {

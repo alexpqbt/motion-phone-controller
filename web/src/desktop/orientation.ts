@@ -72,18 +72,26 @@ export function sampleToQuat(s: Sample): Quat | null {
   }
 }
 
-/** Offset that makes `current` the neutral pose: display = applyOffset(offset, target). */
-export function recenter(current: Quat): Quat {
-  const [x, y, z, w] = current;
-  const n = x * x + y * y + z * z + w * w;
-  return [-x / n, -y / n, -z / n, w / n];
+/** Rotates vector v by quaternion q. */
+function rotateVec(q: Quat, v: Vec3): Vec3 {
+  const p = multiply(multiply(q, [v[0], v[1], v[2], 0]), [-q[0], -q[1], -q[2], q[3]]);
+  return [p[0], p[1], p[2]];
 }
 
 /**
- * Displayed pose for a raw pose `q` given a recenter offset: q·offset.
- * Applying the offset on the right keeps later motion in the world frame,
- * so turning left after recentering yaws the cube whatever pose was neutral.
+ * Yaw-only offset that turns the phone's heading into the screen. The heading
+ * is the phone's top edge projected on the floor, or its back when the phone
+ * is held upright (top edge near vertical). Tilt is left as measured, because
+ * the orientation sensors fix "up" from gravity but their heading is arbitrary.
  */
+export function headingOffset(q: Quat): Quat {
+  let f = rotateVec(q, [0, 0, -1]); // box top edge (phone top)
+  if (Math.hypot(f[0], f[2]) < 0.5) f = rotateVec(q, [0, -1, 0]); // box back (phone back)
+  const phi = Math.atan2(f[0], -f[2]);
+  return axis(0, 1, 0, phi);
+}
+
+/** Displayed pose: the world-frame yaw offset applied to the raw pose. */
 export function applyOffset(offset: Quat, q: Quat): Quat {
-  return multiply(q, offset);
+  return multiply(offset, q);
 }
