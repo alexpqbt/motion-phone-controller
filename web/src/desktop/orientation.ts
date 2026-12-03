@@ -1,4 +1,4 @@
-import type { Euler, Quat, Sample } from '../shared/protocol';
+import type { Euler, Quat, Sample, Vec3 } from '../shared/protocol';
 
 const DEG = Math.PI / 180;
 
@@ -30,11 +30,46 @@ export function earthToThree(q: Quat): Quat {
   return [x, z, -y, w];
 }
 
-/** Cube orientation for a sample: relQuat first, then ori, else null. */
-export function sampleToQuat(s: Sample): Quat | null {
-  if (s.relQuat) return earthToThree(s.relQuat);
-  if (s.ori) return earthToThree(eulerToDeviceQuat(s.ori));
+export type OrientationSource = 'relQuat' | 'ori' | 'oriAbs' | 'tilt';
+
+/** Gravity-like reading for tilt: GravitySensor, then devicemotion, then raw Accelerometer. */
+function upVector(s: Sample): Vec3 | null {
+  const v = s.gravity ?? s.motion?.accG ?? s.accel;
+  if (!v || Math.hypot(v[0], v[1], v[2]) === 0) return null;
+  return v;
+}
+
+/**
+ * Tilt-only Euler (alpha = 0) from the up vector measured in device axes.
+ * At rest an accelerometer reads +g along "up", so with R = Rz(a)Rx(b)Ry(g):
+ * up = (-cos b sin g, sin b, cos b cos g). Yaw is unobservable without a gyroscope or compass.
+ */
+function tiltFromUp([x, y, z]: Vec3): Euler {
+  return {
+    a: 0,
+    b: Math.atan2(y, Math.hypot(x, z)) / DEG,
+    g: Math.atan2(-x, z) / DEG,
+  };
+}
+
+/** Which input drives the cube: relQuat, ori, oriAbs, then tilt from gravity (phones without a gyroscope). */
+export function orientationSource(s: Sample): OrientationSource | null {
+  if (s.relQuat) return 'relQuat';
+  if (s.ori) return 'ori';
+  if (s.oriAbs) return 'oriAbs';
+  if (upVector(s)) return 'tilt';
   return null;
+}
+
+/** Cube orientation for a sample, following the priority of orientationSource. */
+export function sampleToQuat(s: Sample): Quat | null {
+  switch (orientationSource(s)) {
+    case 'relQuat': return earthToThree(s.relQuat!);
+    case 'ori': return earthToThree(eulerToDeviceQuat(s.ori!));
+    case 'oriAbs': return earthToThree(eulerToDeviceQuat(s.oriAbs!));
+    case 'tilt': return earthToThree(eulerToDeviceQuat(tiltFromUp(upVector(s)!)));
+    default: return null;
+  }
 }
 
 /** Offset that makes `current` the neutral pose: display = applyOffset(offset, target). */

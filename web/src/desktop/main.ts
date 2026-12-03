@@ -3,7 +3,7 @@ import type { Caps, Msg, Quat, Sample, Stats } from '../shared/protocol';
 import { SENSOR_NAMES } from '../shared/protocol';
 import { RateCounter, RttTracker } from '../shared/stats';
 import { createWsTransport } from '../shared/transport';
-import { applyOffset, recenter, sampleToQuat } from './orientation';
+import { applyOffset, orientationSource, recenter, sampleToQuat, type OrientationSource } from './orientation';
 import { flattenSample, SeqGapCounter } from './panels';
 import { createScene } from './scene';
 
@@ -43,6 +43,21 @@ function renderCaps(c: Caps) {
 
 let lastCaps: Caps | null = null;
 
+const SOURCE_LABELS: Record<OrientationSource, string> = {
+  relQuat: 'orientation sensor',
+  ori: 'deviceorientation',
+  oriAbs: 'deviceorientation (absolute)',
+  tilt: 'tilt only — no gyroscope, turning is not detected',
+};
+let shownSource: OrientationSource | null | undefined;
+function showSource(src: OrientationSource | null) {
+  if (src === shownSource) return;
+  shownSource = src;
+  const el = $('source');
+  el.textContent = src ? SOURCE_LABELS[src] : 'no orientation data';
+  el.className = src === null ? 'bad' : src === 'tilt' ? 'warn' : 'ok';
+}
+
 transport.onStatus(s => setBadge('server', s === 'open', s === 'open' ? 'connected' : 'disconnected — retrying'));
 
 transport.onMessage((m: Msg) => {
@@ -52,6 +67,7 @@ transport.onMessage((m: Msg) => {
       msgRate.tick(now);
       gaps.push(m.seq);
       lastSample = m;
+      showSource(orientationSource(m));
       const q = sampleToQuat(m);
       if (q) {
         raw = q;

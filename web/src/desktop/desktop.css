@@ -29,6 +29,7 @@ section:first-child h2 { margin-top: 0; }
 .ok { color: #3fb950; }
 .bad { color: #f85149; }
 .off { color: #6e7681; }
+.warn { color: #d29922; }
 .mono, .kv td:last-child { font-family: ui-monospace, monospace; }
 .kv { width: 100%; border-collapse: collapse; }
 .kv td { padding: 2px 0; border-bottom: 1px solid #161b22; }
