@@ -24,8 +24,11 @@ let seq = 0;
 let wakeLock: { release(): Promise<void> } | null = null;
 
 transport.onStatus(s => {
-  statusEl.textContent = s === 'open' ? 'connected' : 'disconnected — retrying';
-  statusEl.className = s;
+  statusEl.textContent =
+    s === 'open' ? 'connected'
+    : s === 'replaced' ? 'another phone took over — reload to reconnect'
+    : 'disconnected — retrying';
+  statusEl.className = s === 'open' ? 'open' : 'closed';
   if (s === 'open' && caps) transport.send(caps);
 });
 
@@ -65,7 +68,6 @@ function loop() {
 function everySecond() {
   if (!caps) return;
   const now = performance.now();
-  transport.send({ type: 'ping', t: now });
   const r: Partial<Record<SensorName, number>> = {};
   for (const n of SENSOR_NAMES) if (caps.sensors[n].available) r[n] = rates[n].hz(now);
   const p50 = rtt.p50();

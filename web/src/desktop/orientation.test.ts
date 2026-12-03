@@ -1,5 +1,5 @@
 import type { Quat, Sample } from '../shared/protocol';
-import { earthToThree, eulerToDeviceQuat, multiply, recenter, sampleToQuat } from './orientation';
+import { applyOffset, earthToThree, eulerToDeviceQuat, multiply, recenter, sampleToQuat } from './orientation';
 
 // q and -q are the same rotation.
 const close = (a: Quat, b: Quat) => {
@@ -29,3 +29,9 @@ test('recenter makes current pose identity', () => {
   close(multiply(recenter(cur), cur), [0, 0, 0, 1]);
 });
 test('no orientation → null', () => expect(sampleToQuat(sample({}))).toBeNull());
+
+test('after recentering upright, turning left yaws the cube (world-frame offset)', () => {
+  const upright = earthToThree(eulerToDeviceQuat({ a: 0, b: 90, g: 0 }));
+  const turned = earthToThree(eulerToDeviceQuat({ a: 90, b: 90, g: 0 }));
+  close(applyOffset(recenter(upright), turned), axisAngle(0, 1, 0, 90));
+});

@@ -80,3 +80,49 @@ test('reports open and closed status', () => {
   FakeWS.instances[0].onclose!({});
   expect(s).toEqual(['open', 'closed']);
 });
+
+test('does not reconnect after being replaced (close code 4000)', () => {
+  vi.useFakeTimers();
+  const t = createWsTransport('phone', 'ws://x', FakeWS as any);
+  const s: string[] = [];
+  t.onStatus(x => s.push(x));
+  FakeWS.instances[0].onopen!({});
+  FakeWS.instances[0].onclose!({ code: 4000 });
+  vi.advanceTimersByTime(10000);
+  expect(FakeWS.instances.length).toBe(1);
+  expect(s).toEqual(['open', 'replaced']);
+});
+
+test('sends a keepalive ping every second while open', () => {
+  vi.useFakeTimers();
+  createWsTransport('display', 'ws://x', FakeWS as any);
+  const ws = FakeWS.instances[0];
+  ws.readyState = 1; ws.onopen!({});
+  vi.advanceTimersByTime(1000);
+  expect(ws.sent.map(x => JSON.parse(x).type)).toEqual(['ping']);
+});
+
+test('silent connection is dropped and reconnected after 3 s', () => {
+  vi.useFakeTimers();
+  const t = createWsTransport('phone', 'ws://x', FakeWS as any);
+  const s: string[] = [];
+  t.onStatus(x => s.push(x));
+  const ws = FakeWS.instances[0];
+  ws.readyState = 1; ws.onopen!({});
+  vi.advanceTimersByTime(2000);
+  ws.onmessage!({ data: '{"type":"pong","t":1}' });
+  vi.advanceTimersByTime(2999);
+  expect(s).toEqual(['open']);
+  vi.advanceTimersByTime(1);
+  expect(s).toEqual(['open', 'closed']);
+  vi.advanceTimersByTime(500);
+  expect(FakeWS.instances.length).toBe(2);
+});
+
+test('drops sends while the socket buffer is backed up', () => {
+  const t = createWsTransport('phone', 'ws://x', FakeWS as any);
+  const ws = FakeWS.instances[0] as any;
+  ws.readyState = 1; ws.bufferedAmount = 64 * 1024;
+  t.send({ type: 'ping', t: 1 });
+  expect(ws.sent).toEqual([]);
+});

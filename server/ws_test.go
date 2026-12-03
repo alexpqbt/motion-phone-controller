@@ -136,3 +136,18 @@ func TestBadRole(t *testing.T) {
 		t.Fatalf("status %d", resp.StatusCode)
 	}
 }
+
+// A phone that stops answering (half-open socket after screen lock or Wi-Fi
+// loss) must be reported as disconnected without waiting for TCP timeouts.
+func TestSilentPhoneDetected(t *testing.T) {
+	h := NewHub()
+	mux := http.NewServeMux()
+	mux.Handle("/ws", newWSHandler(h, 100*time.Millisecond))
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+
+	display := dial(t, srv, "display")
+	_ = dial(t, srv, "phone") // never Read: coder/websocket clients only answer pings while reading
+	readUntil(t, display, `{"type":"phone","connected":true}`)
+	readUntil(t, display, `{"type":"phone","connected":false}`)
+}

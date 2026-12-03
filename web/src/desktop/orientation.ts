@@ -37,9 +37,18 @@ export function sampleToQuat(s: Sample): Quat | null {
   return null;
 }
 
-/** Offset that makes `current` the neutral pose: display = multiply(offset, target). */
+/** Offset that makes `current` the neutral pose: display = applyOffset(offset, target). */
 export function recenter(current: Quat): Quat {
   const [x, y, z, w] = current;
   const n = x * x + y * y + z * z + w * w;
   return [-x / n, -y / n, -z / n, w / n];
+}
+
+/**
+ * Displayed pose for a raw pose `q` given a recenter offset: q·offset.
+ * Applying the offset on the right keeps later motion in the world frame,
+ * so turning left after recentering yaws the cube whatever pose was neutral.
+ */
+export function applyOffset(offset: Quat, q: Quat): Quat {
+  return multiply(q, offset);
 }

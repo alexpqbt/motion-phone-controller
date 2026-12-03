@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"sync"
+	"time"
 
 	"github.com/coder/websocket"
 )
@@ -16,15 +17,22 @@ var (
 	msgPhoneDisconnected = []byte(`{"type":"phone","connected":false}`)
 )
 
+const defaultPingInterval = 2 * time.Second
+
 type wsHandler struct {
-	hub   *Hub
-	mu    sync.Mutex
-	phone *websocket.Conn
+	hub          *Hub
+	pingInterval time.Duration
+	mu           sync.Mutex
+	phone        *websocket.Conn
 }
 
 // NewWSHandler serves /ws?role=phone|display.
 func NewWSHandler(h *Hub) http.Handler {
-	return &wsHandler{hub: h}
+	return newWSHandler(h, defaultPingInterval)
+}
+
+func newWSHandler(h *Hub, pingInterval time.Duration) *wsHandler {
+	return &wsHandler{hub: h, pingInterval: pingInterval}
 }
 
 type envelope struct {
@@ -45,10 +53,35 @@ func (w *wsHandler) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 	}
 	defer c.CloseNow()
 	c.SetReadLimit(64 << 10)
+	ctx, cancel := context.WithCancel(r.Context())
+	defer cancel()
+	go w.keepalive(ctx, c)
 	if role == "phone" {
-		w.servePhone(r.Context(), c)
+		w.servePhone(ctx, c)
 	} else {
-		w.serveDisplay(r.Context(), c)
+		w.serveDisplay(ctx, c)
+	}
+}
+
+// keepalive pings c every pingInterval and kills the connection when a pong
+// does not arrive in time. Half-open sockets (screen lock, Wi-Fi loss) send no
+// close frame, so without this a dead phone stays "connected" for minutes.
+func (w *wsHandler) keepalive(ctx context.Context, c *websocket.Conn) {
+	t := time.NewTicker(w.pingInterval)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			pctx, cancel := context.WithTimeout(ctx, w.pingInterval)
+			err := c.Ping(pctx)
+			cancel()
+			if err != nil {
+				c.CloseNow()
+				return
+			}
+		}
 	}
 }
 

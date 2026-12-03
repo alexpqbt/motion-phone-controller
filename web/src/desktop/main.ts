@@ -3,7 +3,7 @@ import type { Caps, Msg, Quat, Sample, Stats } from '../shared/protocol';
 import { SENSOR_NAMES } from '../shared/protocol';
 import { RateCounter, RttTracker } from '../shared/stats';
 import { createWsTransport } from '../shared/transport';
-import { multiply, recenter, sampleToQuat } from './orientation';
+import { applyOffset, recenter, sampleToQuat } from './orientation';
 import { flattenSample, SeqGapCounter } from './panels';
 import { createScene } from './scene';
 
@@ -43,7 +43,7 @@ function renderCaps(c: Caps) {
 
 let lastCaps: Caps | null = null;
 
-transport.onStatus(s => setBadge('server', s === 'open', s === 'open' ? 'connected' : 'disconnected'));
+transport.onStatus(s => setBadge('server', s === 'open', s === 'open' ? 'connected' : 'disconnected — retrying'));
 
 transport.onMessage((m: Msg) => {
   switch (m.type) {
@@ -55,7 +55,7 @@ transport.onMessage((m: Msg) => {
       const q = sampleToQuat(m);
       if (q) {
         raw = q;
-        scene.setTarget(multiply(offset, q));
+        scene.setTarget(applyOffset(offset, q));
       }
       break;
     }
@@ -83,7 +83,7 @@ transport.onMessage((m: Msg) => {
 function doRecenter() {
   if (!raw) return;
   offset = recenter(raw);
-  scene.setTarget(multiply(offset, raw));
+  scene.setTarget(applyOffset(offset, raw));
 }
 $('recenter').addEventListener('click', doRecenter);
 window.addEventListener('keydown', e => {
@@ -109,7 +109,6 @@ fetch('/api/info')
 
 setInterval(() => {
   const now = performance.now();
-  transport.send({ type: 'ping', t: now });
   const pp95 = phoneStats?.rttP95;
   const dp95 = displayRtt.p95();
   const est = pp95 != null && !Number.isNaN(pp95) && !Number.isNaN(dp95) ? (pp95 + dp95) / 2 : NaN;
