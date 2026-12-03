@@ -1,0 +1,1 @@
+Frontend build output goes in static/dist (pnpm build in web/).
