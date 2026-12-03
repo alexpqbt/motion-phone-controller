@@ -5,3 +5,4 @@ node_modules/
 server/static/dist/
 web/dist/
 *.exe
+graphify-out/
