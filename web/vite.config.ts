@@ -4,6 +4,7 @@ export default defineConfig({
   build: {
     outDir: '../server/static/dist',
     emptyOutDir: true,
+    chunkSizeWarningLimit: 800,
     rollupOptions: {
       input: { index: 'index.html', phone: 'phone.html' },
     },

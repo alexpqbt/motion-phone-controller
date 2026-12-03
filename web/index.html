@@ -6,6 +6,38 @@
     <title>Motion Flight — Display</title>
   </head>
   <body>
+    <canvas id="view"></canvas>
+    <aside>
+      <section>
+        <h2>Connection</h2>
+        <div>Server: <span id="server" class="bad">connecting…</span></div>
+        <div>Phone: <span id="phone" class="bad">not connected</span></div>
+      </section>
+      <section>
+        <h2>Controls</h2>
+        <button id="recenter">Recenter (Space)</button>
+        <label>Smoothing <span id="smoothVal">0.30</span>
+          <input id="smooth" type="range" min="0" max="0.9" step="0.05" value="0.3" />
+        </label>
+      </section>
+      <section>
+        <h2>Latency</h2>
+        <table class="kv" id="latency"></table>
+      </section>
+      <section>
+        <h2>Sensors</h2>
+        <table class="kv" id="caps"></table>
+      </section>
+      <section>
+        <h2>Live values</h2>
+        <table class="kv" id="values"></table>
+      </section>
+      <section class="qr">
+        <h2>Connect phone</h2>
+        <img src="/qr.png" alt="QR code for the phone URL" width="160" height="160" />
+        <div id="phoneUrl" class="mono"></div>
+      </section>
+    </aside>
     <script type="module" src="/src/desktop/main.ts"></script>
   </body>
 </html>
