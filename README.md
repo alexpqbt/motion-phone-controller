@@ -1,4 +1,4 @@
-# Motion Flight Controller
+# Motion Phone Controller
 
 <img width="1600" height="900" alt="image" src="https://github.com/user-attachments/assets/66782ab6-885a-4a5c-ae91-5c0d741dffc2" />
 
