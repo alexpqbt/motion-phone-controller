@@ -1,5 +1,7 @@
 # Motion Flight Controller
 
+<img width="1600" height="900" alt="image" src="https://github.com/user-attachments/assets/66782ab6-885a-4a5c-ae91-5c0d741dffc2" />
+
 An Android phone's motion sensors control a 3D object in a desktop browser,
 with nothing installed on the phone. Milestone 1 shows a phone-shaped box that
 mirrors the phone's orientation, along with live sensor and latency panels.
