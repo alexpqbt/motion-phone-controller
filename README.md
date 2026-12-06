@@ -1,6 +1,10 @@
 # Motion Phone Controller
 
-<img width="1600" height="900" alt="image" src="https://github.com/user-attachments/assets/66782ab6-885a-4a5c-ae91-5c0d741dffc2" />
+
+
+https://github.com/user-attachments/assets/45abf1c9-b93d-45a4-9cfd-b733fad9caac
+
+
 
 Control a 3D object in a desktop browser with an Android phone's motion
 sensors. Nothing is installed on the phone. The desktop page shows a
